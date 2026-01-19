@@ -23,7 +23,8 @@ const LinearGradient successGradient = LinearGradient(
 
 class _PaymentScreenState extends State<PaymentScreen> {
   String _scannedData = '';
-  double _amount = 0.0;
+  String _upiId = '';
+  String _receiverName = '';
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
 
@@ -39,12 +40,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
       context,
       MaterialPageRoute(builder: (context) => const ScannerScreen()),
     );
-    
-    if (result != null) {
+    if (result != null && result is Map) {
       setState(() {
-        _scannedData = result;
+        _upiId = result['upiId'] ?? '';
+        _receiverName = result['name'] ?? '';
+        _scannedData = _upiId;
+        if ((result['amount'] ?? '').isNotEmpty) {
+          _amountController.text = result['amount'];
+        }
       });
-      _showScannedDataSnackbar(result);
+      _showScannedDataSnackbar(_upiId);
     }
   }
 
@@ -64,7 +69,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           content: const Text('Please enter an amount'),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
       return;
@@ -77,7 +83,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           content: const Text('Please enter a valid amount'),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
       return;
@@ -116,72 +123,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ),
                   child: Column(
                     children: [
-                      _buildConfirmationRow(
-                        'Amount',
-                        '\$${amount.toStringAsFixed(2)}',
-                        highlight: true,
-                      ),
-                      const SizedBox(height: 16),
-                      if (_scannedData.isNotEmpty) ...[
-                        _buildConfirmationRow('Recipient', _scannedData),
-                        const SizedBox(height: 16),
-                      ],
-                      if (_descriptionController.text.isNotEmpty) ...[
-                        _buildConfirmationRow('Description', _descriptionController.text),
-                        const SizedBox(height: 16),
-                      ],
-                      _buildConfirmationRow(
-                        'Fee (1%)',
-                        '\$${(amount * 0.01).toStringAsFixed(2)}',
-                      ),
-                      const Divider(height: 20),
-                      _buildConfirmationRow(
-                        'Total',
-                        '\$${(amount * 1.01).toStringAsFixed(2)}',
-                        highlight: true,
-                      ),
+                      _buildScannerCard(),
                     ],
                   ),
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          side: const BorderSide(color: Colors.grey),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _showPaymentSuccess();
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'Confirm',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                ), // <-- closes Container
               ],
             ),
           ),
@@ -190,7 +135,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _buildConfirmationRow(String label, String value, {bool highlight = false}) {
+  Widget _buildConfirmationRow(String label, String value,
+      {bool highlight = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -303,7 +249,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                     child: const Text(
                       'Done',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -391,7 +338,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _amountController.text.isEmpty ? 'Enter amount & recipient' : '\$${_amountController.text}',
+                    _amountController.text.isEmpty
+                        ? 'Enter amount & recipient'
+                        : '\$${_amountController.text}',
                     style: TextStyle(
                       fontSize: 16,
                       color: Colors.white.withOpacity(0.8),
@@ -433,8 +382,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   const SizedBox(height: 28),
 
                   // Payment Summary Card
-                  if (_amountController.text.isNotEmpty)
-                    _buildSummaryCard(),
+                  if (_amountController.text.isNotEmpty) _buildSummaryCard(),
                   if (_amountController.text.isNotEmpty)
                     const SizedBox(height: 28),
 
@@ -522,13 +470,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: _scannedData.isEmpty ? Colors.grey : const Color(0xFF10B981),
+              color:
+                  _scannedData.isEmpty ? Colors.grey : const Color(0xFF10B981),
             ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
           Text(
-            _scannedData.isEmpty ? 'Tap to scan recipient\'s code' : 'Recipient identified',
+            _scannedData.isEmpty
+                ? 'Tap to scan recipient\'s code'
+                : 'Recipient identified',
             style: TextStyle(
               fontSize: 13,
               color: Colors.grey[600],
@@ -590,7 +541,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         filled: true,
         fillColor: Colors.grey[50],
       ),
@@ -630,7 +582,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           const SizedBox(height: 16),
           _buildSummaryRow('Amount', '\$${amount.toStringAsFixed(2)}'),
           const SizedBox(height: 12),
-          _buildSummaryRow('Processing Fee (1%)', '\$${fee.toStringAsFixed(2)}', isSubtitle: true),
+          _buildSummaryRow('Processing Fee (1%)', '\$${fee.toStringAsFixed(2)}',
+              isSubtitle: true),
           Divider(height: 20, color: Colors.grey[200]),
           _buildSummaryRow(
             'Total Amount',

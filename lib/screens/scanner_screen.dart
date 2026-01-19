@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 const LinearGradient primaryGradient = LinearGradient(
   colors: [Color(0xFF6366F1), Color(0xFF7C3AED)],
@@ -16,11 +17,46 @@ class ScannerScreen extends StatefulWidget {
 class _ScannerScreenState extends State<ScannerScreen> {
   final TextEditingController _manualInputController = TextEditingController();
   bool _useManualInput = false;
+  final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
+  QRViewController? _qrController;
+  String? _scannedData;
 
   @override
   void dispose() {
+    _qrController?.dispose();
     _manualInputController.dispose();
     super.dispose();
+  }
+
+  void _onQRViewCreated(QRViewController controller) {
+    _qrController = controller;
+    controller.scannedDataStream.listen((scanData) {
+      controller.pauseCamera();
+      setState(() {
+        _scannedData = scanData.code;
+      });
+      _processQRCode(scanData.code);
+    });
+  }
+
+  void _processQRCode(String? code) {
+    if (code == null) return;
+    Uri? uri = Uri.tryParse(code);
+    if (uri != null && uri.scheme == 'upi') {
+      String? upiId = uri.queryParameters['pa'];
+      String? name = uri.queryParameters['pn'];
+      String? amount = uri.queryParameters['am'];
+      Navigator.pop(context, {
+        'upiId': upiId ?? '',
+        'name': name ?? '',
+        'amount': amount ?? '',
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid QR Code')),
+      );
+      _qrController?.resumeCamera();
+    }
   }
 
   void _submitScan() {
@@ -30,7 +66,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
           content: const Text('Please enter or scan a code'),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
       return;
@@ -120,40 +157,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         ),
                       ],
                     ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Animated border
-                        Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.5),
-                              width: 2,
-                            ),
-                          ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: QRView(
+                        key: qrKey,
+                        onQRViewCreated: _onQRViewCreated,
+                        overlay: QrScannerOverlayShape(
+                          borderColor: Colors.white,
+                          borderRadius: 16,
+                          borderLength: 40,
+                          borderWidth: 8,
+                          cutOutSize: 220,
                         ),
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.qr_code_2,
-                              size: 100,
-                              color: Colors.white.withOpacity(0.9),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                              'Position the QR code\ninside the frame',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withOpacity(0.9),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -194,7 +210,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       decoration: InputDecoration(
                         labelText: 'Recipient ID or Code',
                         hintText: 'e.g., user@email.com or payment_id',
-                        prefixIcon: const Icon(Icons.edit, color: Color(0xFF6366F1)),
+                        prefixIcon:
+                            const Icon(Icons.edit, color: Color(0xFF6366F1)),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide(color: Colors.grey[300]!),
@@ -205,7 +222,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF6366F1), width: 2),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
